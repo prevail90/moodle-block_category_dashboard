@@ -1,0 +1,4 @@
+body#page-my-index [data-region="myoverview"] form[action*="/course/management.php"],
+body#page-my-index [data-region="myoverview"] a[href*="/course/management.php"] {
+    display: none !important;
+}
