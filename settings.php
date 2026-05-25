@@ -3,10 +3,10 @@ defined('MOODLE_INTERNAL') || die();
 
 if ($ADMIN->fulltree) {
     $settings->add(new admin_setting_configtext(
-        'block_category_dashboard/usercategoryfield',
-        get_string('settings:usercategoryfield', 'block_category_dashboard'),
-        get_string('settings:usercategoryfield_desc', 'block_category_dashboard'),
-        'unitid',
+        'block_category_dashboard/masterdriverroleshortname',
+        get_string('settings:masterdriverroleshortname', 'block_category_dashboard'),
+        get_string('settings:masterdriverroleshortname_desc', 'block_category_dashboard'),
+        'masterdriver',
         PARAM_ALPHANUMEXT
     ));
 

@@ -15,7 +15,7 @@ class block_category_dashboard extends block_base {
     }
 
     public function get_content() {
-        global $USER, $OUTPUT, $DB, $CFG;
+        global $USER, $DB;
 
         if ($this->content !== null) {
             return $this->content;
@@ -24,38 +24,26 @@ class block_category_dashboard extends block_base {
         $this->content = new stdClass();
         $this->content->text = '';
 
-        // Load profile fields so we can use custom shortname 'unitid'.
-        require_once($CFG->dirroot . '/user/profile/lib.php');
-        profile_load_custom_fields($USER);
-
-        $categories = [];
-        $profilefield = get_config('block_category_dashboard', 'usercategoryfield') ?: 'unitid';
-
-        // If the user has the configured profile field, use it as their category.
-        if (!empty($USER->profile) && isset($USER->profile[$profilefield])) {
-            $usercategoryid = intval($USER->profile[$profilefield]);
-            if ($usercategoryid > 0) {
-                $categories['usercategory'] = $usercategoryid;
-            }
-        }
-
-        $templatecategoryid = intval(get_config('block_category_dashboard', 'templatescategoryid'));
-        if ($templatecategoryid > 0) {
-            $categories['templates'] = $templatecategoryid;
+        $templatecategoryid = (int) get_config('block_category_dashboard', 'templatescategoryid');
+        $roleshortname = trim((string) get_config('block_category_dashboard', 'masterdriverroleshortname'));
+        if ($roleshortname === '') {
+            $roleshortname = 'masterdriver';
         }
 
         $buttons = [];
-        foreach ($categories as $key => $catid) {
-            if (empty($catid)) {
-                continue;
+
+        foreach (self::get_role_categories($USER->id, $roleshortname, $templatecategoryid) as $cat) {
+            $url = new moodle_url('/course/index.php', ['categoryid' => $cat->id]);
+            $buttons[] = html_writer::link($url, format_string($cat->name), ['class' => 'btn btn-primary m-1']);
+        }
+
+        if ($templatecategoryid > 0) {
+            $cat = $DB->get_record('course_categories', ['id' => $templatecategoryid], '*', IGNORE_MISSING);
+            if ($cat) {
+                $url = new moodle_url('/course/index.php', ['categoryid' => $templatecategoryid]);
+                $buttons[] = html_writer::link($url, get_string('templates', 'block_category_dashboard'),
+                    ['class' => 'btn btn-primary m-1']);
             }
-            $cat = $DB->get_record('course_categories', ['id' => $catid], '*', IGNORE_MISSING);
-            if (!$cat) {
-                continue;
-            }
-            $label = get_string($key, 'block_category_dashboard');
-            $url = new moodle_url('/course/index.php', ['categoryid' => $catid]);
-            $buttons[] = html_writer::link($url, $label, ['class' => 'btn btn-primary m-1']);
         }
 
         if (empty($buttons)) {
@@ -65,5 +53,42 @@ class block_category_dashboard extends block_base {
         }
 
         return $this->content;
+    }
+
+    /**
+     * Get course categories where the user has the configured role assigned directly.
+     *
+     * @param int $userid User ID.
+     * @param string $roleshortname Role shortname to match.
+     * @param int $excludedcategoryid Category ID to omit from role-derived buttons.
+     * @return stdClass[]
+     */
+    private static function get_role_categories(int $userid, string $roleshortname, int $excludedcategoryid): array {
+        global $DB;
+
+        $params = [
+            'userid' => $userid,
+            'roleshortname' => $roleshortname,
+            'contextlevel' => CONTEXT_COURSECAT,
+        ];
+
+        $excludesql = '';
+        if ($excludedcategoryid > 0) {
+            $excludesql = 'AND cc.id <> :excludedcategoryid';
+            $params['excludedcategoryid'] = $excludedcategoryid;
+        }
+
+        $sql = "SELECT DISTINCT cc.id, cc.name, cc.sortorder
+                  FROM {role_assignments} ra
+                  JOIN {role} r ON r.id = ra.roleid
+                  JOIN {context} ctx ON ctx.id = ra.contextid
+                  JOIN {course_categories} cc ON cc.id = ctx.instanceid
+                 WHERE ra.userid = :userid
+                   AND r.shortname = :roleshortname
+                   AND ctx.contextlevel = :contextlevel
+                       $excludesql
+              ORDER BY cc.sortorder ASC, cc.name ASC";
+
+        return array_values($DB->get_records_sql($sql, $params));
     }
 }

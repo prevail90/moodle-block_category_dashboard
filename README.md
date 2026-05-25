@@ -8,12 +8,14 @@ Installation
 
 Configuration
 - The block appears as `My Category Buttons`.
-- The user's personal category button comes from a custom user profile field. By default the plugin reads the profile field shortname `unitid`.
+- The user's category buttons come from Moodle role assignments, not from a custom profile field.
 - The Course Templates button comes from a site-wide setting, not from guessing a category name.
 - Configure both values at `Site administration -> Plugins -> Blocks -> My Category Buttons`:
-  - `User category profile field`: custom profile field shortname that stores the user's category ID.
+  - `Master Driver role shortname`: role shortname used to find each user's category buttons. The default is `masterdriver`.
   - `Course Templates category ID`: category ID used for the Course Templates button. Leave empty or `0` to hide this button.
 
 Behavior
-- Only displays buttons for category IDs that exist.
+- Displays one button for each course category where the user has the configured Master Driver role assigned directly at the category context.
+- Does not create a role-based category button for the configured Course Templates category, even if the user also has the Master Driver role there.
+- Only displays buttons for categories that exist.
 - Buttons use Bootstrap/Moodle classes: `btn btn-primary`.
