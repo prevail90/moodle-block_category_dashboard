@@ -1,0 +1,60 @@
+name: Release Moodle Plugin
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package Moodle plugin
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Read Moodle plugin version
+        id: plugin
+        run: |
+          set -euo pipefail
+
+          plugin_version="$(sed -nE 's/.*\$plugin->version[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' version.php | head -n1)"
+          if [ -z "$plugin_version" ]; then
+            echo "Could not read Moodle plugin version from version.php" >&2
+            exit 1
+          fi
+
+          echo "version=$plugin_version" >> "$GITHUB_OUTPUT"
+          echo "zip_name=moodle-block_category_dashboard-$plugin_version.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Build Moodle install zip
+        run: |
+          set -euo pipefail
+
+          staging="$(mktemp -d)"
+          mkdir -p "$staging/category_dashboard"
+
+          git archive --format=tar HEAD \
+            | tar -x -C "$staging/category_dashboard"
+
+          rm -rf "$staging/category_dashboard/.github"
+
+          cd "$staging"
+          zip -r "$GITHUB_WORKSPACE/${{ steps.plugin.outputs.zip_name }}" category_dashboard
+
+      - name: Upload packaged plugin artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.plugin.outputs.zip_name }}
+          path: ${{ steps.plugin.outputs.zip_name }}
+
+      - name: Attach zip to GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.plugin.outputs.zip_name }}

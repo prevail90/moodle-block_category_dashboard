@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  php-lint:
+    name: PHP lint
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - name: Lint PHP files
+        run: |
+          set -euo pipefail
+          find . -path ./.git -prune -o -name '*.php' -print0 \
+            | xargs -0 -n1 php -l
+
+      - name: Validate Moodle plugin metadata
+        run: |
+          set -euo pipefail
+
+          grep -Eq '\$plugin->component[[:space:]]*=[[:space:]]*'\''block_category_dashboard'\''' version.php
+          grep -Eq '\$plugin->version[[:space:]]*=[[:space:]]*[0-9]{10}' version.php
