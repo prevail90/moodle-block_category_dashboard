@@ -17,4 +17,14 @@ if ($ADMIN->fulltree) {
         0,
         PARAM_INT
     ));
+
+    $settings->add(new admin_setting_configtextarea(
+        'block_category_dashboard/custombuttons',
+        get_string('settings:custombuttons', 'block_category_dashboard'),
+        get_string('settings:custombuttons_desc', 'block_category_dashboard'),
+        '',
+        PARAM_RAW_TRIMMED,
+        60,
+        8
+    ));
 }

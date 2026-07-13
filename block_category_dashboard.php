@@ -46,6 +46,10 @@ class block_category_dashboard extends block_base {
             }
         }
 
+        foreach (self::get_custom_buttons() as $button) {
+            $buttons[] = html_writer::link($button['url'], $button['label'], ['class' => 'btn btn-primary m-1']);
+        }
+
         if (empty($buttons)) {
             $this->content->text = html_writer::div(get_string('nobuttons', 'block_category_dashboard'));
         } else {
@@ -90,5 +94,64 @@ class block_category_dashboard extends block_base {
               ORDER BY cc.sortorder ASC, cc.name ASC";
 
         return array_values($DB->get_records_sql($sql, $params));
+    }
+
+    /**
+     * Get manually configured dashboard buttons.
+     *
+     * Each non-empty line can be either "Label|https://example.com" or just a URL.
+     *
+     * @return array[]
+     */
+    private static function get_custom_buttons(): array {
+        $configuredbuttons = (string) get_config('block_category_dashboard', 'custombuttons');
+        if (trim($configuredbuttons) === '') {
+            return [];
+        }
+
+        $buttons = [];
+        $lines = preg_split('/\R/', $configuredbuttons);
+        foreach ($lines as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                continue;
+            }
+
+            $label = '';
+            $url = $line;
+            if (strpos($line, '|') !== false) {
+                [$label, $url] = array_map('trim', explode('|', $line, 2));
+            }
+
+            $url = self::clean_custom_button_url($url);
+            if ($url === '') {
+                continue;
+            }
+
+            if ($label === '') {
+                $label = get_string('custombutton', 'block_category_dashboard');
+            }
+
+            $buttons[] = [
+                'label' => format_string($label),
+                'url' => $url,
+            ];
+        }
+
+        return $buttons;
+    }
+
+    /**
+     * Clean absolute URLs and Moodle-local paths.
+     *
+     * @param string $url Configured button URL.
+     * @return string Cleaned URL, or empty string when invalid.
+     */
+    private static function clean_custom_button_url(string $url): string {
+        if (strpos($url, '/') === 0) {
+            return clean_param($url, PARAM_LOCALURL);
+        }
+
+        return clean_param($url, PARAM_URL);
     }
 }
